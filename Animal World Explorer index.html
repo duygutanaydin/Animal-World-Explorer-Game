@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animal World Explorer</title>
+<meta name="claude:search" content="A colorful English vocabulary game for young learners. Explore seven habitats on an adventure map, drag animal cards to their homes, and hear their names and sentences.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#173f3a;--card:#fffdf4;--sun:#ffc93c;--sky:#bfe9f5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#eafff6;--card:#17332f;--sky:#0e2a3a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--ink);font:500 18px Fredoka,"Trebuchet MS",sans-serif;text-align:center}
+main{max-width:900px;margin:auto;padding:14px}
+h1{font-size:clamp(34px,8vw,68px);line-height:1;margin:30px 0 8px}
+h2{margin:8px}
+button{font:700 19px Fredoka,"Trebuchet MS",sans-serif;border:0;border-radius:40px;padding:13px 24px;background:var(--sun);color:#3a2500;box-shadow:0 5px 0 #b97f00;cursor:pointer;margin:7px}
+button:active{transform:translateY(3px)}
+.scene{font-size:clamp(36px,10vw,76px);line-height:1.4;border-radius:30px;background:linear-gradient(#8ed8f8 45%,#69b84b 45%);padding:20px}
+.map{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;padding:14px;border-radius:30px;background:#f2d98d;border:6px dashed #a8742c}
+.hab{border-radius:45% 55% 40% 60%/55% 45% 55% 45%;min-height:150px;margin:0;font-size:24px;color:#fff;text-shadow:0 2px 3px #000;box-shadow:0 6px 0 #0004;grid-column:span 3;padding:8px}
+.hab:nth-child(n+5){grid-column:span 4}
+.hab span{display:block;font-size:38px;text-shadow:none}
+.hab{cursor:default}
+.Forest{background:linear-gradient(#7fc8a0,#1f6b3b)}
+.Jungle{background:linear-gradient(135deg,#b6d93c,#0b7a53)}
+.Ocean{background:linear-gradient(#59c8ee,#1451a3)}
+.Field{background:linear-gradient(#9bdc6a,#e3c64a)}
+.Coast{background:linear-gradient(#f6dc9a 45%,#3fb9d6 45%)}
+.Sky{background:linear-gradient(#4aa8ff,#d4efff);color:#0b3a66;text-shadow:0 1px 2px #fff}
+.River{background:linear-gradient(115deg,#5a9d45 30%,#46bfe0 32% 68%,#5a9d45 70%)}
+.stage{border-radius:28px;padding:12px;min-height:min(330px,42vh);display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.land{font-size:34px;align-self:stretch;display:flex;justify-content:space-around}
+#drag{background:var(--card);border-radius:24px;padding:10px 30px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;position:relative;z-index:5;box-shadow:0 8px 20px #0006;animation:pop .35s}
+.big{font-size:84px;line-height:1.2}
+.name{font-size:30px;font-weight:700}
+.zones{position:sticky;bottom:env(safe-area-inset-bottom,0px);display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.zone{border-radius:18px;min-height:105px;color:#fff;text-shadow:0 2px 3px #000;display:flex;flex-direction:column;justify-content:center;border:4px solid transparent}
+.zone span{font-size:32px;text-shadow:none}
+.over{border-color:var(--sun);transform:scale(1.07)}
+#msg{min-height:28px;font-size:22px}
+.zoom{animation:pop .45s}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.modal{position:fixed;inset:0;background:#000a;display:flex;overflow:auto;padding:16px;z-index:20}
+.modal>div{background:var(--card);border-radius:28px;padding:18px;max-width:430px;width:100%;margin:auto;animation:pop .35s}
+mark{background:#ffe58a;color:#3a2500;border-radius:6px;padding:0 4px}
+.found{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.found div{background:var(--card);border-radius:16px;padding:8px;min-width:92px;font-size:40px}
+.found small{display:block;font-size:17px}
+.party{font-size:46px;animation:jump .8s 4 alternate}
+@keyframes jump{to{transform:translateY(14px) rotate(6deg)}}
+@media(max-width:700px){.zones{grid-template-columns:repeat(4,1fr)}.zone{min-height:84px;font-size:16px}.hab{font-size:19px;grid-column:span 6}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="pop"></div>
+<script>
+const H={Sky:"☁️🌈☀️",Forest:"🌲🍄🌳",Jungle:"🌴🌺🌿",Field:"🌾🌼🚜",Coast:"🏖️⛱️🐚",River:"🪷🛶🪨",Ocean:"🌊🪸🌊"};
+const A=[
+["Bear","🐻","Forest","Mammal","huge, furry, strong","paws, tail","The bear is a wild animal. It has four paws and a short tail. It lives in the forest."],
+["Wolf","🐺","Forest","Mammal","wild, furry, fast","paws, tail","The wolf is wild and fast. It has a furry tail. It lives in the forest."],
+["Snake","🐍","Forest","Reptile","quiet, scary","tail","The snake is quiet. It has no legs. It lives in the forest."],
+["Lion","🦁","Jungle","Mammal","strong, dangerous, wild","paws, tail","The lion is strong and dangerous. It has big paws. It lives in the jungle."],
+["Tiger","🐅","Jungle","Mammal","strong, fast, dangerous","paws, tail","The tiger is strong and fast. It has four paws and a long tail. It lives in the jungle."],
+["Monkey","🐒","Jungle","Mammal","fast, furry, wild","tail","The monkey is fast. It has a long tail. It lives in the jungle."],
+["Parrot","🦜","Jungle","Bird","wild, fast","wing, tail","The parrot is a bird. It has a wing on each side. It lives in the jungle."],
+["Gorilla","🦍","Jungle","Mammal","huge, strong, quiet","","The gorilla is huge and strong. It is often quiet. It lives in the jungle."],
+["Leopard","🐆","Jungle","Mammal","fast, wild, dangerous","paws, tail","The leopard is fast. It has strong paws and a long tail. It lives in the jungle."],
+["Giraffe","🦒","Field","Mammal","huge, quiet","tail","The giraffe is very tall. It has a short tail. It lives in the field."],
+["Elephant","🐘","Field","Mammal","enormous, strong, slow","tusk, tail","The elephant is enormous. It can have a long tusk. It lives in the field."],
+["Zebra","🦓","Field","Mammal","wild, fast","tail","The zebra is wild and fast. It has a tail. It lives in the field."],
+["Penguin","🐧","Coast","Bird","quiet, slow","wing","The penguin cannot fly. It uses each wing to swim. It lives on the coast."],
+["Seal","🦭","Coast","Mammal","furry, quiet","tail","The seal can swim very well. It has a short tail. It lives on the coast."],
+["Crocodile","🐊","River","Reptile","huge, scary, dangerous","tail","The crocodile is huge and dangerous. It has a long tail. It lives in the river."],
+["Whale","🐋","Ocean","Mammal","enormous, strong","tail","The whale is enormous. It swims with its strong tail. It lives in the ocean."],
+["Shark","🦈","Ocean","Fish","fast, strong, scary","tail","The shark is a fast fish. It has a strong tail. It lives in the ocean."],
+["Eagle","🦅","Sky","Bird","strong, fast","wing","The eagle is a strong bird. Each wing is very big. It lives in the sky."],
+["Seagull","🕊️","Sky","Bird","fast, wild","wing","The seagull is a bird. It has a wing on each side. It flies in the sky."]];
+const app=document.getElementById("app"),pop=document.getElementById("pop");
+let queue=[],n=0,cur;
+const $=id=>document.getElementById(id);
+const mix=l=>l.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]);
+function say(t){
+ if(!window.speechSynthesis){alertText("Sound is not available on this device.");return}
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.8;speechSynthesis.speak(u)}
+function alertText(t){const m=$("msg");if(m)m.textContent=t}
+const on=(id,f)=>$(id).onclick=f;
+function show(h){pop.innerHTML="";app.innerHTML='<div class="zoom">'+h+'</div>';scrollTo(0,0)}
+const habs=()=>Object.keys(H);
+function start(){
+ show('<h1>ANIMAL WORLD EXPLORER</h1><h2>Explore the world. Discover animals!</h2><div class="map">'+habs().map(h=>'<div class="hab '+h+'"><span>'+H[h]+'</span>'+h+'</div>').join("")+'</div><button id="go">START EXPLORING</button>');
+ on("go",()=>{queue=mix(A);n=0;next()})}
+function next(){
+ if(n===queue.length)return finish();
+ cur=queue[n];
+ show('<h2>Find the right home for each animal!</h2><div>Animal '+(n+1)+' of 19</div><progress max="19" value="'+n+'"></progress><div class="stage Field" style="background:linear-gradient(#8ed8f8,#69b84b)"><div class="land"><span>☁️</span><span>☀️</span><span>☁️</span></div><div id="drag"><div class="big">'+cur[1]+'</div><div class="name">'+cur[0]+'</div><button id="hear" aria-label="Hear the name">🔊 Listen</button></div><div class="land"><span>🌳</span><span>🌼</span><span>🌴</span></div></div><div id="msg" aria-live="polite">Drag the card to its home. 👇</div><div class="zones">'+habs().map(h=>'<div class="zone '+h+'" data-h="'+h+'"><span>'+H[h].slice(0,2)+'</span>'+h+'</div>').join("")+'</div>');
+ on("hear",()=>say(cur[0]));drag($("drag"))}
+function drag(el){
+ let sx,sy,active=false;
+ const zones=[...app.querySelectorAll(".zone")];
+ const under=e=>zones.find(z=>{const r=z.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
+ const reset=()=>{active=false;el.style.transform="";zones.forEach(z=>z.classList.remove("over"))};
+ el.onpointerdown=e=>{if(e.target.closest("button"))return;active=true;sx=e.clientX;sy=e.clientY;el.style.animation="none";el.setPointerCapture(e.pointerId)};
+ el.onpointermove=e=>{if(!active)return;
+  el.style.transform="translate("+(e.clientX-sx)+"px,"+(e.clientY-sy)+"px) scale(.7)";
+  const t=under(e);zones.forEach(z=>z.classList.toggle("over",z===t))};
+ el.onpointercancel=reset;
+ el.onpointerup=e=>{if(!active)return;const t=under(e);reset();if(!t)return;
+  if(t.dataset.h===cur[2]){el.style.visibility="hidden";alertText("🎉 Great job! You found its home!");info(cur)}
+  else{alertText("🙂 Try another habitat!");say("Try another habitat!")}}}
+function info(a){
+ const words=/\b(wild|huge|enormous|furry|quiet|scary|fast|slow|strong|dangerous|tail|tusk|paws?|wing)\b/gi;
+ pop.innerHTML='<div class="modal" role="dialog"><div><h2>🎉 Great job!</h2><div class="big">'+a[1]+'</div><div class="name">'+a[0].toUpperCase()+'</div><button id="nm">🔊 Name</button><p><b>Home:</b> '+a[2]+'</p><p><b>Type:</b> '+a[3]+'</p><p><b>Adjectives:</b> <mark>'+a[4].split(", ").join("</mark> <mark>")+'</mark></p>'+(a[5]?'<p><b>Body parts:</b> '+a[5]+'</p>':"")+'<p>'+a[6].replace(words,"<mark>$1</mark>")+'</p><button id="s">🔊 Sentence</button><button id="nx">Next animal ➜</button></div></div>';
+ on("nm",()=>say(a[0]));on("s",()=>say(a[6]));on("nx",()=>{n++;next()})}
+const gallery=l=>'<div class="found">'+l.map(a=>'<div>'+a[1]+'<small>'+a[0]+'</small></div>').join("")+'</div>';
+function finish(){
+ show('<div class="party">🏆 🎉 🌍 🎉 🏆</div><h1>Congratulations, Animal Explorer!</h1><p>You explored 7 habitats and found 19 animals.</p>'+habs().map(h=>'<h2>'+H[h].slice(0,2)+' '+h+'</h2>'+gallery(A.filter(a=>a[2]===h))).join("")+'<button id="again">Play again</button>');
+ on("again",start)}
+start();
+</script>
+</body>
+</html>
